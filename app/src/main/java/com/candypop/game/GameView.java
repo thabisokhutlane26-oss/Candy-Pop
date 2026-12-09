@@ -1,7 +1,6 @@
 package com.candypop.game;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
@@ -32,6 +31,11 @@ public class GameView extends View {
     private static final int OBJECTIVE_CONNECTIONS = 1;
     private static final int OBJECTIVE_LONG = 2;
     private static final int OBJECTIVE_MIXED = 3;
+
+    private static final int OVERLAY_NONE = 0;
+    private static final int OVERLAY_LEVEL_COMPLETE = 1;
+    private static final int OVERLAY_TIME_UP = 2;
+    private static final int OVERLAY_ALL_COMPLETE = 3;
 
     private static final String PREFS_NAME = "CandyPopPrefs";
     private static final String KEY_HIGH_SCORE = "high_score";
@@ -98,6 +102,13 @@ public class GameView extends View {
     private boolean drawing;
     private boolean animating;
     private boolean gameFinished;
+
+    private int overlayState = OVERLAY_NONE;
+    private int earnedStars = 0;
+
+    private RectF primaryBtnRect = new RectF();
+    private RectF secondaryBtnRect = new RectF();
+    private RectF homeBtnRect = new RectF();
 
     private int connectionCandyType = -1;
 
@@ -277,7 +288,7 @@ public class GameView extends View {
         float centerX = sumX / cells.size();
         float centerY = sumY / cells.size();
         String label = currentCombo >= 2
-                ? "+" + totalPoints + " (x" + currentCombo + ")"
+                ? "+" + totalPoints + " • SWEET x" + currentCombo + "!"
                 : "+" + totalPoints;
 
         popups.add(new FloatingPopup(
@@ -285,7 +296,7 @@ public class GameView extends View {
                 centerY - dp(6),
                 label,
                 Color.rgb(255, 235, 115),
-                0.78f
+                0.85f
         ));
     }
 
@@ -293,6 +304,8 @@ public class GameView extends View {
         score = 0;
         combo = 0;
         bestCombo = 0;
+        earnedStars = 0;
+        overlayState = OVERLAY_NONE;
 
         candiesPoppedThisLevel = 0;
         connectionsThisLevel = 0;
@@ -371,10 +384,10 @@ public class GameView extends View {
                 board[row][col] = random.nextInt(CANDY_TYPES);
             }
         }
-        ensurePlayableBoard();
+        ensurePlayableBoard(false);
     }
 
-    private void ensurePlayableBoard() {
+    private void ensurePlayableBoard(boolean showShufflePopup) {
         if (hasValidConnection()) {
             return;
         }
@@ -391,6 +404,18 @@ public class GameView extends View {
 
         for (int i = 0; i < length; i++) {
             board[row][startCol + i] = type;
+        }
+
+        if (showShufflePopup && getWidth() > 0 && getHeight() > 0) {
+            popups.add(new FloatingPopup(
+                    getWidth() / 2f,
+                    boardTop + (cellSize * ROWS) / 2f,
+                    "SHUFFLED!",
+                    Color.rgb(110, 235, 255),
+                    0.95f
+            ));
+            animationHandler.removeCallbacks(animationRunnable);
+            animationHandler.post(animationRunnable);
         }
     }
 
@@ -470,6 +495,10 @@ public class GameView extends View {
         drawConnection(canvas);
         drawBottomInfo(canvas);
         drawEffects(canvas);
+
+        if (overlayState != OVERLAY_NONE) {
+            drawArcadeOverlay(canvas);
+        }
     }
 
     private void calculateBoardDimensions() {
@@ -913,14 +942,205 @@ public class GameView extends View {
         }
     }
 
-    @Override
-    public boolean onTouchEvent(MotionEvent event) {
-        if (gameFinished || animating) {
+    private void drawArcadeOverlay(Canvas canvas) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.argb(185, 8, 10, 22));
+        canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+
+        float cardWidth = Math.min(getWidth() - dp(32), dp(340));
+        boolean isWin = overlayState == OVERLAY_LEVEL_COMPLETE || overlayState == OVERLAY_ALL_COMPLETE;
+        float cardHeight = isWin ? dp(365) : dp(310);
+
+        float left = (getWidth() - cardWidth) / 2f;
+        float top = (getHeight() - cardHeight) / 2f;
+        float right = left + cardWidth;
+        float bottom = top + cardHeight;
+
+        drawPanel(canvas, left + dp(3), top + dp(5), right + dp(3), bottom + dp(5), Color.argb(110, 0, 0, 0), dp(22));
+        drawPanel(canvas, left, top, right, bottom, Color.rgb(26, 32, 56), dp(22));
+
+        outlinePaint.setStrokeWidth(dp(2.5f));
+        outlinePaint.setColor(isWin ? Color.rgb(255, 110, 175) : Color.rgb(255, 95, 110));
+        canvas.drawRoundRect(new RectF(left, top, right, bottom), dp(22), dp(22), outlinePaint);
+
+        String title;
+        int titleColor;
+        if (overlayState == OVERLAY_ALL_COMPLETE) {
+            title = "ALL 100 LEVELS DONE!";
+            titleColor = Color.rgb(255, 220, 95);
+        } else if (overlayState == OVERLAY_LEVEL_COMPLETE) {
+            title = "LEVEL " + level + " COMPLETE!";
+            titleColor = Color.rgb(255, 120, 180);
+        } else {
+            title = "TIME'S UP!";
+            titleColor = Color.rgb(255, 95, 110);
+        }
+
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setFakeBoldText(true);
+        textPaint.setTextSize(dp(21));
+        textPaint.setColor(titleColor);
+        canvas.drawText(title, getWidth() / 2f, top + dp(38), textPaint);
+
+        float cursorY = top + dp(68);
+
+        if (isWin) {
+            float starSpacing = dp(44);
+            float starCenterX = getWidth() / 2f;
+            for (int i = 0; i < 3; i++) {
+                float sx = starCenterX + (i - 1) * starSpacing;
+                boolean filled = i < earnedStars;
+                drawStar(canvas, sx, cursorY, dp(15), filled);
+            }
+            cursorY += dp(38);
+        }
+
+        float statBoxTop = cursorY;
+        float statBoxBottom = statBoxTop + dp(74);
+        drawPanel(canvas, left + dp(16), statBoxTop, right - dp(16), statBoxBottom, Color.rgb(18, 22, 40), dp(14));
+
+        textPaint.setTextSize(dp(12));
+        textPaint.setColor(Color.rgb(175, 188, 220));
+        textPaint.setFakeBoldText(false);
+
+        if (isWin) {
+            canvas.drawText(
+                    "SCORE: " + score + "   •   BEST COMBO: x" + bestCombo,
+                    getWidth() / 2f,
+                    statBoxTop + dp(28),
+                    textPaint
+            );
+            canvas.drawText(
+                    "TIME LEFT: " + secondsLeft + "s",
+                    getWidth() / 2f,
+                    statBoxTop + dp(52),
+                    textPaint
+            );
+        } else {
+            canvas.drawText(getObjectiveText(), getWidth() / 2f, statBoxTop + dp(28), textPaint);
+            canvas.drawText("FINAL SCORE: " + score, getWidth() / 2f, statBoxTop + dp(52), textPaint);
+        }
+
+        float btnLeft = left + dp(20);
+        float btnRight = right - dp(20);
+        float btnHeight = dp(44);
+        float btnGap = dp(10);
+        float btnStartY = statBoxBottom + dp(16);
+
+        if (overlayState == OVERLAY_LEVEL_COMPLETE) {
+            primaryBtnRect = new RectF(btnLeft, btnStartY, btnRight, btnStartY + btnHeight);
+            secondaryBtnRect = new RectF(btnLeft, btnStartY + btnHeight + btnGap, btnRight, btnStartY + btnHeight * 2 + btnGap);
+            homeBtnRect = new RectF(btnLeft, btnStartY + (btnHeight + btnGap) * 2, btnRight, btnStartY + btnHeight * 3 + btnGap * 2);
+
+            drawArcadeButton(canvas, primaryBtnRect, "NEXT LEVEL", Color.rgb(245, 72, 155), Color.WHITE);
+            drawArcadeButton(canvas, secondaryBtnRect, "REPLAY", Color.rgb(52, 66, 108), Color.WHITE);
+            drawArcadeButton(canvas, homeBtnRect, "HOME", Color.rgb(36, 44, 74), Color.rgb(195, 206, 235));
+        } else if (overlayState == OVERLAY_TIME_UP) {
+            primaryBtnRect = new RectF(btnLeft, btnStartY, btnRight, btnStartY + btnHeight);
+            secondaryBtnRect = new RectF(btnLeft, btnStartY + btnHeight + btnGap, btnRight, btnStartY + btnHeight * 2 + btnGap);
+            homeBtnRect = new RectF(0, 0, 0, 0);
+
+            drawArcadeButton(canvas, primaryBtnRect, "RETRY LEVEL", Color.rgb(245, 72, 155), Color.WHITE);
+            drawArcadeButton(canvas, secondaryBtnRect, "HOME", Color.rgb(36, 44, 74), Color.rgb(195, 206, 235));
+        } else {
+            primaryBtnRect = new RectF(btnLeft, btnStartY + dp(18), btnRight, btnStartY + dp(18) + btnHeight);
+            secondaryBtnRect = new RectF(0, 0, 0, 0);
+            homeBtnRect = new RectF(0, 0, 0, 0);
+
+            drawArcadeButton(canvas, primaryBtnRect, "BACK TO HOME", Color.rgb(72, 185, 118), Color.WHITE);
+        }
+    }
+
+    private void drawArcadeButton(Canvas canvas, RectF rect, String label, int bgColor, int textColor) {
+        drawPanel(canvas, rect.left, rect.top, rect.right, rect.bottom, bgColor, dp(12));
+
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setFakeBoldText(true);
+        textPaint.setTextSize(dp(14));
+        textPaint.setColor(textColor);
+
+        float textY = rect.centerY() - ((textPaint.descent() + textPaint.ascent()) / 2f);
+        canvas.drawText(label, rect.centerX(), textY, textPaint);
+        textPaint.setFakeBoldText(false);
+    }
+
+    private void drawStar(Canvas canvas, float cx, float cy, float outerRadius, boolean filled) {
+        float innerRadius = outerRadius * 0.46f;
+        Path star = new Path();
+        for (int i = 0; i < 10; i++) {
+            double angle = -Math.PI / 2.0 + (i * Math.PI / 5.0);
+            float r = (i % 2 == 0) ? outerRadius : innerRadius;
+            float px = cx + (float) (Math.cos(angle) * r);
+            float py = cy + (float) (Math.sin(angle) * r);
+            if (i == 0) {
+                star.moveTo(px, py);
+            } else {
+                star.lineTo(px, py);
+            }
+        }
+        star.close();
+
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(filled ? Color.rgb(255, 215, 70) : Color.rgb(48, 56, 88));
+        canvas.drawPath(star, paint);
+
+        outlinePaint.setStrokeWidth(dp(1.8f));
+        outlinePaint.setColor(filled ? Color.rgb(255, 245, 180) : Color.rgb(95, 108, 148));
+        canvas.drawPath(star, outlinePaint);
+    }
+
+    private int calculateEarnedStars() {
+        float timeRatio = timeLimit > 0 ? (float) secondsLeft / (float) timeLimit : 0f;
+        if (timeRatio >= 0.35f || bestCombo >= 4) {
+            return 3;
+        }
+        if (timeRatio >= 0.15f || bestCombo >= 2) {
+            return 2;
+        }
+        return 1;
+    }
+
+    private boolean handleOverlayTouch(MotionEvent event, float x, float y) {
+        if (event.getAction() != MotionEvent.ACTION_DOWN) {
             return true;
         }
 
+        if (overlayState == OVERLAY_LEVEL_COMPLETE) {
+            if (primaryBtnRect.contains(x, y)) {
+                level++;
+                setupLevel();
+            } else if (secondaryBtnRect.contains(x, y)) {
+                restartLevel();
+            } else if (homeBtnRect.contains(x, y)) {
+                goHome();
+            }
+        } else if (overlayState == OVERLAY_TIME_UP) {
+            if (primaryBtnRect.contains(x, y)) {
+                restartLevel();
+            } else if (secondaryBtnRect.contains(x, y)) {
+                goHome();
+            }
+        } else if (overlayState == OVERLAY_ALL_COMPLETE) {
+            if (primaryBtnRect.contains(x, y)) {
+                goHome();
+            }
+        }
+
+        return true;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
         float x = event.getX();
         float y = event.getY();
+
+        if (overlayState != OVERLAY_NONE) {
+            return handleOverlayTouch(event, x, y);
+        }
+
+        if (gameFinished || animating) {
+            return true;
+        }
 
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
@@ -1131,7 +1351,7 @@ public class GameView extends View {
             }
         }
 
-        ensurePlayableBoard();
+        ensurePlayableBoard(true);
     }
 
     private void showTimeUpDialog() {
@@ -1139,26 +1359,16 @@ public class GameView extends View {
             return;
         }
 
-        gameFinished = true;
-        timerHandler.removeCallbacks(timerRunnable);
-        animationHandler.removeCallbacks(animationRunnable);
-
         if (levelObjectiveComplete()) {
             levelComplete();
             return;
         }
 
-        new AlertDialog.Builder(getContext())
-                .setTitle("TIME'S UP!")
-                .setMessage(
-                        "You did not complete the objective.\n\n"
-                                + getObjectiveText()
-                                + "\n\nScore: " + score
-                )
-                .setCancelable(false)
-                .setPositiveButton("RETRY", (dialog, which) -> restartLevel())
-                .setNegativeButton("HOME", (dialog, which) -> goHome())
-                .show();
+        gameFinished = true;
+        overlayState = OVERLAY_TIME_UP;
+        timerHandler.removeCallbacks(timerRunnable);
+        animationHandler.removeCallbacks(animationRunnable);
+        invalidate();
     }
 
     private void levelComplete() {
@@ -1166,6 +1376,7 @@ public class GameView extends View {
         timerHandler.removeCallbacks(timerRunnable);
         animationHandler.removeCallbacks(animationRunnable);
 
+        earnedStars = calculateEarnedStars();
         saveHighScore();
 
         int nextLevel = level < MAX_LEVEL ? level + 1 : MAX_LEVEL;
@@ -1173,36 +1384,8 @@ public class GameView extends View {
 
         gameSound.playComplete();
 
-        if (level >= MAX_LEVEL) {
-            new AlertDialog.Builder(getContext())
-                    .setTitle("YOU DID IT!")
-                    .setMessage(
-                            "Congratulations!\n\n"
-                                    + "You completed all " + MAX_LEVEL + " levels!\n\n"
-                                    + "Final score: " + score
-                    )
-                    .setCancelable(false)
-                    .setPositiveButton("HOME", (dialog, which) -> goHome())
-                    .show();
-            return;
-        }
-
-        new AlertDialog.Builder(getContext())
-                .setTitle("LEVEL COMPLETE!")
-                .setMessage(
-                        "Excellent work!\n\n"
-                                + "Level: " + level
-                                + "\nScore: " + score
-                                + "\nBest combo: " + bestCombo
-                                + "\n\nNext level unlocked!"
-                )
-                .setCancelable(false)
-                .setPositiveButton("NEXT LEVEL", (dialog, which) -> {
-                    level++;
-                    setupLevel();
-                })
-                .setNegativeButton("HOME", (dialog, which) -> goHome())
-                .show();
+        overlayState = (level >= MAX_LEVEL) ? OVERLAY_ALL_COMPLETE : OVERLAY_LEVEL_COMPLETE;
+        invalidate();
     }
 
     private void restartLevel() {
@@ -1215,6 +1398,7 @@ public class GameView extends View {
         timerHandler.removeCallbacks(timerRunnable);
         animationHandler.removeCallbacks(animationRunnable);
         gameFinished = true;
+        overlayState = OVERLAY_NONE;
 
         if (getContext() instanceof Activity) {
             ((Activity) getContext()).finish();
