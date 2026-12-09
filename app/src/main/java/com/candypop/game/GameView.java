@@ -74,6 +74,7 @@ public class GameView extends View {
     }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint popupTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -214,6 +215,7 @@ public class GameView extends View {
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
 
         paint.setStyle(Paint.Style.FILL);
+        bgPaint.setStyle(Paint.Style.FILL);
         outlinePaint.setStyle(Paint.Style.STROKE);
         outlinePaint.setStrokeJoin(Paint.Join.ROUND);
         outlinePaint.setStrokeCap(Paint.Cap.ROUND);
@@ -243,6 +245,50 @@ public class GameView extends View {
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void drawBackground(Canvas canvas) {
+        int width = getWidth();
+        int height = getHeight();
+
+        Shader skyShader = new LinearGradient(
+                0f,
+                0f,
+                width * 0.35f,
+                height,
+                new int[]{
+                        Color.rgb(26, 16, 54),
+                        Color.rgb(17, 22, 46),
+                        Color.rgb(12, 15, 32)
+                },
+                new float[]{0f, 0.52f, 1f},
+                Shader.TileMode.CLAMP
+        );
+        bgPaint.setShader(skyShader);
+        canvas.drawRect(0f, 0f, width, height, bgPaint);
+        bgPaint.setShader(null);
+
+        bgPaint.setColor(Color.argb(34, 255, 105, 175));
+        canvas.drawCircle(width * 0.14f, height * 0.10f, dp(120), bgPaint);
+
+        bgPaint.setColor(Color.argb(28, 95, 165, 255));
+        canvas.drawCircle(width * 0.88f, height * 0.24f, dp(110), bgPaint);
+
+        bgPaint.setColor(Color.argb(24, 155, 85, 240));
+        canvas.drawCircle(width * 0.50f, height * 0.92f, dp(150), bgPaint);
+
+        bgPaint.setColor(Color.argb(26, 255, 215, 120));
+        float[][] stars = {
+                {0.10f, 0.28f, 2.2f},
+                {0.90f, 0.12f, 2.6f},
+                {0.84f, 0.42f, 2.0f},
+                {0.16f, 0.84f, 2.4f},
+                {0.88f, 0.86f, 2.2f},
+                {0.50f, 0.04f, 1.8f}
+        };
+        for (float[] s : stars) {
+            canvas.drawCircle(width * s[0], height * s[1], dp(s[2]), bgPaint);
+        }
     }
 
     private boolean updateFallingCandies(float dt) {
@@ -521,7 +567,7 @@ public class GameView extends View {
             return;
         }
 
-        canvas.drawColor(Color.rgb(16, 18, 34));
+        drawBackground(canvas);
 
         calculateBoardDimensions();
 
@@ -579,7 +625,7 @@ public class GameView extends View {
         float right = getWidth() - dp(14);
         float top = dp(72);
 
-        drawPanel(canvas, left, top, right, top + dp(55), Color.rgb(28, 34, 58), dp(14));
+        drawPanel(canvas, left, top, right, top + dp(55), Color.argb(225, 28, 34, 58), dp(14));
 
         textPaint.setTextAlign(Paint.Align.LEFT);
         textPaint.setTextSize(dp(10));
@@ -609,7 +655,7 @@ public class GameView extends View {
         float right = getWidth() - dp(14);
         float top = dp(138);
 
-        drawPanel(canvas, left, top, right, top + dp(45), Color.rgb(28, 34, 58), dp(12));
+        drawPanel(canvas, left, top, right, top + dp(45), Color.argb(225, 28, 34, 58), dp(12));
 
         textPaint.setTextAlign(Paint.Align.LEFT);
         textPaint.setTextSize(dp(10));
@@ -691,7 +737,7 @@ public class GameView extends View {
                 boardTop - dp(5),
                 right + dp(5),
                 bottom + dp(5),
-                Color.rgb(30, 38, 66),
+                Color.argb(235, 30, 38, 66),
                 dp(17)
         );
 
