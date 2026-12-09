@@ -95,9 +95,6 @@ public class GameActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (gameView != null) {
-            gameView.releaseAudio();
-        }
         if (musicPlayer != null) {
             if (musicPlayer.isPlaying()) {
                 musicPlayer.stop();
