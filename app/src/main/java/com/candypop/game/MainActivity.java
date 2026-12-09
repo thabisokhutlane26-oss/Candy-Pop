@@ -7,64 +7,37 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.view.Window;
-import android.view.WindowManager;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
-    private static final int MAX_LEVEL = 100;
-
-    private static final String PREFS_MAIN = "CandyPopPrefs";
-    private static final String LEGACY_SCORES_PREFS = "CandyPopScores";
-    private static final String LEGACY_PROGRESS_PREFS = "CandyJolt";
-
+    private static final String PREFS_NAME = "CandyPopPrefs";
+    private static final String SETTINGS_PREFS_NAME = "CandyPopSettings";
     private static final String KEY_HIGH_SCORE = "high_score";
     private static final String KEY_HIGHEST_LEVEL = "highest_level";
+    private static final String KEY_COINS = "coins";
+    private static final String KEY_SOUND_ENABLED = "sound_enabled";
+    private static final String KEY_MUSIC_ENABLED = "music_enabled";
+    private static final String KEY_VIBRATION_ENABLED = "vibration_enabled";
+    private static final String KEY_DIFFICULTY = "difficulty";
 
-    private static final int BG = Color.rgb(250, 246, 255);
-    private static final int DARK = Color.rgb(48, 35, 75);
-    private static final int MUTED = Color.rgb(126, 112, 145);
-    private static final int PINK = Color.rgb(239, 65, 133);
-    private static final int PURPLE = Color.rgb(119, 78, 218);
-    private static final int BLUE = Color.rgb(65, 145, 225);
-    private static final int GREEN = Color.rgb(42, 180, 112);
-    private static final int ORANGE = Color.rgb(245, 145, 55);
-    private static final int WHITE = Color.WHITE;
-
-    private SharedPreferences mainPrefs;
-    private SharedPreferences settingsPrefs;
-
-    private LinearLayout root;
-    private TextView levelStatValue;
-    private TextView highScoreStatValue;
-    private Button continueButton;
+    private TextView levelValueText;
+    private TextView highScoreValueText;
+    private TextView coinsValueText;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        requestWindowFeature(Window.FEATURE_NO_TITLE);
-        getWindow().setFlags(
-                WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                WindowManager.LayoutParams.FLAG_FULLSCREEN
-        );
-
-        getWindow().setNavigationBarColor(BG);
-        getWindow().setStatusBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-
-        mainPrefs = getSharedPreferences(PREFS_MAIN, MODE_PRIVATE);
-        settingsPrefs = getSharedPreferences(GameSound.PREFS_NAME, MODE_PRIVATE);
-
-        migrateLegacyProgressIfNeeded();
-        showHome();
+        buildHomeUi();
     }
 
     @Override
@@ -73,369 +46,392 @@ public class MainActivity extends Activity {
         refreshProgressStats();
     }
 
-    private void migrateLegacyProgressIfNeeded() {
-        int currentHighScore = mainPrefs.getInt(KEY_HIGH_SCORE, 0);
-        int currentHighestLevel = mainPrefs.getInt(KEY_HIGHEST_LEVEL, 1);
-
-        SharedPreferences oldScores = getSharedPreferences(LEGACY_SCORES_PREFS, MODE_PRIVATE);
-        SharedPreferences oldProgress = getSharedPreferences(LEGACY_PROGRESS_PREFS, MODE_PRIVATE);
-
-        int legacyScore = oldScores.getInt(KEY_HIGH_SCORE, 0);
-        int legacyLevel = oldProgress.getInt(KEY_HIGHEST_LEVEL, 1);
-
-        int mergedScore = Math.max(currentHighScore, legacyScore);
-        int mergedLevel = Math.max(1, Math.min(MAX_LEVEL, Math.max(currentHighestLevel, legacyLevel)));
-
-        mainPrefs.edit()
-                .putInt(KEY_HIGH_SCORE, mergedScore)
-                .putInt(KEY_HIGHEST_LEVEL, mergedLevel)
-                .apply();
-    }
-
-    private int getSavedHighScore() {
-        return Math.max(0, mainPrefs.getInt(KEY_HIGH_SCORE, 0));
-    }
-
-    private int getSavedHighestLevel() {
-        int raw = mainPrefs.getInt(KEY_HIGHEST_LEVEL, 1);
-        return Math.max(1, Math.min(MAX_LEVEL, raw));
-    }
-
-    private void refreshProgressStats() {
-        int highestLevel = getSavedHighestLevel();
-        int highScore = getSavedHighScore();
-
-        if (levelStatValue != null) {
-            levelStatValue.setText(String.valueOf(highestLevel));
-        }
-        if (highScoreStatValue != null) {
-            highScoreStatValue.setText(String.valueOf(highScore));
-        }
-        if (continueButton != null) {
-            continueButton.setOnClickListener(v -> startGame(highestLevel));
-        }
-    }
-
-    private void showHome() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(BG);
-        scroll.setClipToPadding(false);
-
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(15), dp(20), dp(25));
-
-        scroll.addView(root);
-        setContentView(scroll);
-
-        addHeader();
-        addHero();
-        addProgress();
-        addPlayButton();
-        addMenu();
-        addFooter();
-
-        refreshProgressStats();
-    }
-
-    private void addHeader() {
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-
-        TextView name = text("CANDY POP", 22, DARK, true);
-        name.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-
-        TextView subtitle = text("THE SWEET MATCH ADVENTURE", 9, MUTED, true);
-        subtitle.setGravity(Gravity.START);
-
-        brand.addView(name);
-        brand.addView(subtitle);
-
-        header.addView(brand, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView levelBadge = text("★  " + MAX_LEVEL + " LEVELS", 12, PURPLE, true);
-        levelBadge.setPadding(dp(13), dp(9), dp(13), dp(9));
-        levelBadge.setBackground(rounded(Color.rgb(239, 230, 255), 30));
-
-        header.addView(levelBadge);
-        root.addView(header);
-    }
-
-    private void addHero() {
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setGravity(Gravity.CENTER);
-        hero.setPadding(dp(18), dp(25), dp(18), dp(23));
-
-        GradientDrawable gradient = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{
-                        Color.rgb(255, 183, 213),
-                        Color.rgb(220, 191, 255),
-                        Color.rgb(184, 221, 255)
-                }
-        );
-        gradient.setCornerRadius(dp(28));
-        hero.setBackground(gradient);
-        hero.setElevation(dp(3));
-
-        TextView decoration = text("🍓   🍊   🍇   🫐", 29, WHITE, true);
-        TextView title = text("LET'S PLAY!", 31, DARK, true);
-        TextView description = text(
-                "Connect matching candies and complete\n"
-                        + "your way through " + MAX_LEVEL + " exciting levels.",
-                13, DARK, false
-        );
-        description.setLineSpacing(dp(3), 1f);
-
-        hero.addView(decoration);
-        addSpace(hero, 9);
-        hero.addView(title);
-        addSpace(hero, 7);
-        hero.addView(description);
-
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        params.topMargin = dp(22);
-        root.addView(hero, params);
-    }
-
-    private void addProgress() {
-        int highestLevel = getSavedHighestLevel();
-        int highScore = getSavedHighScore();
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(17), dp(15), dp(17), dp(15));
-        card.setBackground(rounded(WHITE, 22));
-        card.setElevation(dp(2));
-
-        TextView heading = text("YOUR PROGRESS", 12, MUTED, true);
-        heading.setGravity(Gravity.START);
-
-        card.addView(heading);
-        addSpace(card, 12);
-
-        LinearLayout stats = new LinearLayout(this);
-        stats.setOrientation(LinearLayout.HORIZONTAL);
-
-        levelStatValue = addStat(stats, "LEVEL", String.valueOf(highestLevel), PURPLE);
-        highScoreStatValue = addStat(stats, "HIGH SCORE", String.valueOf(highScore), PINK);
-        addStat(stats, "TOTAL", String.valueOf(MAX_LEVEL), BLUE);
-
-        card.addView(stats);
-
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        params.topMargin = dp(17);
-        root.addView(card, params);
-    }
-
-    private TextView addStat(LinearLayout parent, String label, String value, int color) {
-        LinearLayout item = new LinearLayout(this);
-        item.setOrientation(LinearLayout.VERTICAL);
-        item.setGravity(Gravity.CENTER);
-
-        TextView number = text(value, 24, color, true);
-        TextView caption = text(label, 9, MUTED, true);
-
-        item.addView(number);
-        addSpace(item, 3);
-        item.addView(caption);
-
-        parent.addView(item, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        return number;
-    }
-
-    private void addPlayButton() {
-        continueButton = button("▶     CONTINUE PLAYING", GREEN, 18);
-        continueButton.setElevation(dp(4));
-
-        int highestLevel = getSavedHighestLevel();
-        continueButton.setOnClickListener(v -> startGame(highestLevel));
-
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(62)
-        );
-        params.topMargin = dp(20);
-        root.addView(continueButton, params);
-    }
-
-    private void addMenu() {
-        TextView heading = text("EXPLORE THE GAME", 12, MUTED, true);
-        heading.setGravity(Gravity.START);
-
-        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(30)
-        );
-        headingParams.topMargin = dp(21);
-        root.addView(heading, headingParams);
-
-        LinearLayout rowOne = new LinearLayout(this);
-        rowOne.setOrientation(LinearLayout.HORIZONTAL);
-
-        Button levels = button("★  LEVELS", PURPLE, 14);
-        levels.setOnClickListener(v -> showLevels());
-
-        Button scoresButton = button("🏆  SCORES", ORANGE, 14);
-        scoresButton.setOnClickListener(v -> showScores());
-
-        addMenuItem(rowOne, levels);
-        addMenuItem(rowOne, scoresButton);
-        root.addView(rowOne);
-
-        LinearLayout rowTwo = new LinearLayout(this);
-        rowTwo.setOrientation(LinearLayout.HORIZONTAL);
-
-        Button settingsButton = button("⚙  SETTINGS", BLUE, 14);
-        settingsButton.setOnClickListener(v -> showSettings());
-
-        Button aboutButton = button("ⓘ  ABOUT", PINK, 14);
-        aboutButton.setOnClickListener(v -> showAbout());
-
-        addMenuItem(rowTwo, settingsButton);
-        addMenuItem(rowTwo, aboutButton);
-
-        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(52)
-        );
-        rowParams.topMargin = dp(10);
-        root.addView(rowTwo, rowParams);
-    }
-
-    private void addMenuItem(LinearLayout row, Button button) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(52), 1f);
-        params.setMargins(dp(4), 0, dp(4), 0);
-        row.addView(button, params);
-    }
-
-    private void addFooter() {
-        TextView footer = text("MADE FOR SWEET MOMENTS  •  CANDY POP", 9, MUTED, true);
-
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(40)
-        );
-        params.topMargin = dp(14);
-        root.addView(footer, params);
-    }
-
-    private TextView text(String value, int size, int color, boolean bold) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(size);
-        view.setTextColor(color);
-        view.setGravity(Gravity.CENTER);
-
-        if (bold) {
-            view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        }
-        return view;
-    }
-
-    private Button button(String label, int color, int size) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextColor(WHITE);
-        b.setTextSize(size);
-        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        b.setAllCaps(false);
-        b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(5), 0, dp(5), 0);
-        b.setBackground(rounded(color, 17));
-        return b;
-    }
-
-    private GradientDrawable rounded(int color, int radius) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
-        shape.setCornerRadius(dp(radius));
-        return shape;
-    }
-
-    private void addSpace(LinearLayout parent, int height) {
-        View space = new View(this);
-        parent.addView(space, new LinearLayout.LayoutParams(1, dp(height)));
-    }
-
-    private int dp(int value) {
+    private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    private void startGame(int level) {
-        Intent intent = new Intent(MainActivity.this, GameActivity.class);
-        intent.putExtra("level", level);
+    private void buildHomeUi() {
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setFillViewport(true);
+
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{
+                        Color.parseColor("#FFEAF6"),
+                        Color.parseColor("#F5F0FF"),
+                        Color.parseColor("#E3F9F1")
+                }
+        );
+        scrollView.setBackground(bg);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(22), dp(18), dp(24));
+
+        // Top Header Row: Title + 100 LEVELS pill
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout titleBox = new LinearLayout(this);
+        titleBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        titleBox.setLayoutParams(titleParams);
+
+        TextView titleView = new TextView(this);
+        titleView.setText("CANDY POP");
+        titleView.setTextColor(Color.parseColor("#FF6EC7"));
+        titleView.setTextSize(26f);
+        titleView.setTypeface(null, Typeface.BOLD);
+
+        TextView subtitleView = new TextView(this);
+        subtitleView.setText("THE SWEET MATCH ADVENTURE");
+        subtitleView.setTextColor(Color.parseColor("#6B5B85"));
+        subtitleView.setTextSize(11f);
+        subtitleView.setTypeface(null, Typeface.BOLD);
+
+        titleBox.addView(titleView);
+        titleBox.addView(subtitleView);
+
+        TextView badgeView = new TextView(this);
+        badgeView.setText("★ 100 LEVELS");
+        badgeView.setTextColor(Color.parseColor("#5A2D82"));
+        badgeView.setTextSize(12f);
+        badgeView.setTypeface(null, Typeface.BOLD);
+        badgeView.setPadding(dp(12), dp(7), dp(12), dp(7));
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setColor(Color.parseColor("#FFD93D"));
+        badgeBg.setCornerRadius(dp(16));
+        badgeView.setBackground(badgeBg);
+
+        topBar.addView(titleBox);
+        topBar.addView(badgeView);
+        root.addView(topBar);
+
+        // LET'S PLAY Banner Card
+        LinearLayout banner = new LinearLayout(this);
+        banner.setOrientation(LinearLayout.VERTICAL);
+        banner.setGravity(Gravity.CENTER);
+        banner.setPadding(dp(18), dp(20), dp(18), dp(20));
+        LinearLayout.LayoutParams bannerParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        bannerParams.topMargin = dp(18);
+        banner.setLayoutParams(bannerParams);
+
+        GradientDrawable bannerBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{
+                        Color.parseColor("#FF6EC7"),
+                        Color.parseColor("#9B5DE5"),
+                        Color.parseColor("#A8E6CF")
+                }
+        );
+        bannerBg.setCornerRadius(dp(20));
+        banner.setBackground(bannerBg);
+
+        TextView bannerTitle = new TextView(this);
+        bannerTitle.setText("LET'S PLAY!");
+        bannerTitle.setTextColor(Color.WHITE);
+        bannerTitle.setTextSize(24f);
+        bannerTitle.setTypeface(null, Typeface.BOLD);
+        bannerTitle.setGravity(Gravity.CENTER);
+
+        TextView bannerSub = new TextView(this);
+        bannerSub.setText("Connect matching candies across 100 sweet levels.");
+        bannerSub.setTextColor(Color.WHITE);
+        bannerSub.setTextSize(13f);
+        bannerSub.setGravity(Gravity.CENTER);
+        bannerSub.setPadding(0, dp(4), 0, 0);
+
+        banner.addView(bannerTitle);
+        banner.addView(bannerSub);
+        root.addView(banner);
+
+        // Your Progress Card
+        LinearLayout progressCard = new LinearLayout(this);
+        progressCard.setOrientation(LinearLayout.VERTICAL);
+        progressCard.setPadding(dp(16), dp(14), dp(16), dp(16));
+        LinearLayout.LayoutParams progParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        progParams.topMargin = dp(16);
+        progressCard.setLayoutParams(progParams);
+
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(Color.WHITE);
+        cardBg.setCornerRadius(dp(18));
+        cardBg.setStroke(dp(2), Color.parseColor("#A8E6CF"));
+        progressCard.setBackground(cardBg);
+
+        TextView progHeading = new TextView(this);
+        progHeading.setText("YOUR PROGRESS");
+        progHeading.setTextColor(Color.parseColor("#7D6B99"));
+        progHeading.setTextSize(11f);
+        progHeading.setTypeface(null, Typeface.BOLD);
+        progressCard.addView(progHeading);
+
+        LinearLayout statsRow = new LinearLayout(this);
+        statsRow.setOrientation(LinearLayout.HORIZONTAL);
+        statsRow.setPadding(0, dp(10), 0, 0);
+
+        levelValueText = new TextView(this);
+        highScoreValueText = new TextView(this);
+        coinsValueText = new TextView(this);
+
+        statsRow.addView(makeStatCell("LEVEL", levelValueText, Color.parseColor("#9B5DE5")));
+        statsRow.addView(makeStatCell("HIGH SCORE", highScoreValueText, Color.parseColor("#FF6EC7")));
+        statsRow.addView(makeStatCell("COINS", coinsValueText, Color.parseColor("#E09F00")));
+
+        progressCard.addView(statsRow);
+        root.addView(progressCard);
+
+        // Big Green CONTINUE PLAYING Button
+        Button continueBtn = makeMenuButton("▶  CONTINUE PLAYING", "#2ECC71", "#FFFFFF", 18f, dp(56));
+        LinearLayout.LayoutParams contParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(56)
+        );
+        contParams.topMargin = dp(18);
+        continueBtn.setLayoutParams(contParams);
+        continueBtn.setOnClickListener(v -> launchLevel(getHighestLevel()));
+        root.addView(continueBtn);
+
+        // 2x2 Grid: LEVELS, SCORES, SETTINGS, ABOUT
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams row1Params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        row1Params.topMargin = dp(14);
+        row1.setLayoutParams(row1Params);
+
+        Button levelsBtn = makeMenuButton("★ LEVELS", "#9B5DE5", "#FFFFFF", 15f, dp(52));
+        Button scoresBtn = makeMenuButton("🏆 SCORES", "#FF6EC7", "#FFFFFF", 15f, dp(52));
+        levelsBtn.setLayoutParams(halfRowParams(0, dp(6)));
+        scoresBtn.setLayoutParams(halfRowParams(dp(6), 0));
+        levelsBtn.setOnClickListener(v -> showLevelsDialog());
+        scoresBtn.setOnClickListener(v -> showScoresDialog());
+        row1.addView(levelsBtn);
+        row1.addView(scoresBtn);
+        root.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams row2Params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        row2Params.topMargin = dp(12);
+        row2.setLayoutParams(row2Params);
+
+        Button settingsBtn = makeMenuButton("⚙ SETTINGS", "#43AA8B", "#FFFFFF", 15f, dp(52));
+        Button aboutBtn = makeMenuButton("ⓘ ABOUT", "#F9C74F", "#1F1B2E", 15f, dp(52));
+        settingsBtn.setLayoutParams(halfRowParams(0, dp(6)));
+        aboutBtn.setLayoutParams(halfRowParams(dp(6), 0));
+        settingsBtn.setOnClickListener(v -> showSettingsDialog());
+        aboutBtn.setOnClickListener(v -> showAboutDialog());
+        row2.addView(settingsBtn);
+        row2.addView(aboutBtn);
+        root.addView(row2);
+
+        // Footer
+        TextView footer = new TextView(this);
+        footer.setText("MADE FOR SWEET MOMENTS - CANDY POP");
+        footer.setTextColor(Color.parseColor("#6B5B85"));
+        footer.setTextSize(11f);
+        footer.setTypeface(null, Typeface.BOLD);
+        footer.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        footerParams.topMargin = dp(24);
+        footer.setLayoutParams(footerParams);
+        root.addView(footer);
+
+        scrollView.addView(root);
+        setContentView(scrollView);
+        refreshProgressStats();
+    }
+
+    private LinearLayout makeStatCell(String label, TextView valueView, int valueColor) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER);
+        cell.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        valueView.setTextColor(valueColor);
+        valueView.setTextSize(20f);
+        valueView.setTypeface(null, Typeface.BOLD);
+        valueView.setGravity(Gravity.CENTER);
+
+        TextView labelView = new TextView(this);
+        labelView.setText(label);
+        labelView.setTextColor(Color.parseColor("#7D6B99"));
+        labelView.setTextSize(10f);
+        labelView.setTypeface(null, Typeface.BOLD);
+        labelView.setGravity(Gravity.CENTER);
+
+        cell.addView(valueView);
+        cell.addView(labelView);
+        return cell;
+    }
+
+    private LinearLayout.LayoutParams halfRowParams(int leftMargin, int rightMargin) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        p.leftMargin = leftMargin;
+        p.rightMargin = rightMargin;
+        return p;
+    }
+
+    private Button makeMenuButton(String text, String bgHex, String textHex, float textSizeSp, int heightPx) {
+        Button btn = new Button(this);
+        btn.setText(text);
+        btn.setTextColor(Color.parseColor(textHex));
+        btn.setTextSize(textSizeSp);
+        btn.setTypeface(null, Typeface.BOLD);
+        btn.setAllCaps(false);
+        btn.setMinHeight(heightPx);
+
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(Color.parseColor(bgHex));
+        d.setCornerRadius(dp(16));
+        btn.setBackground(d);
+        return btn;
+    }
+
+    private int getHighestLevel() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        return Math.max(1, Math.min(100, prefs.getInt(KEY_HIGHEST_LEVEL, 1)));
+    }
+
+    private void refreshProgressStats() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        int highest = getHighestLevel();
+        int highScore = prefs.getInt(KEY_HIGH_SCORE, 0);
+        int coins = prefs.getInt(KEY_COINS, 100);
+
+        if (levelValueText != null) levelValueText.setText(String.valueOf(highest));
+        if (highScoreValueText != null) highScoreValueText.setText(String.valueOf(highScore));
+        if (coinsValueText != null) coinsValueText.setText(String.valueOf(coins));
+    }
+
+    private void launchLevel(int targetLevel) {
+        Intent intent = new Intent(this, GameActivity.class);
+        intent.putExtra("level", Math.max(1, Math.min(100, targetLevel)));
         startActivity(intent);
     }
 
-    private void showLevels() {
-        String[] levels = new String[MAX_LEVEL];
-        for (int i = 0; i < MAX_LEVEL; i++) {
-            levels[i] = "Level " + (i + 1);
+    private void showLevelsDialog() {
+        int highest = getHighestLevel();
+        String[] labels = new String[100];
+        for (int i = 0; i < 100; i++) {
+            int lvl = i + 1;
+            if (lvl < highest) {
+                labels[i] = "Level " + lvl + "  ★★★";
+            } else if (lvl == highest) {
+                labels[i] = "Level " + lvl + "  (Current)";
+            } else {
+                labels[i] = "🔒 Level " + lvl;
+            }
         }
 
         new AlertDialog.Builder(this)
-                .setTitle("CHOOSE A LEVEL")
-                .setItems(levels, (dialog, which) -> startGame(which + 1))
-                .setNegativeButton("CLOSE", null)
+                .setTitle("Choose Your Level (1 - 100)")
+                .setItems(labels, (dialog, which) -> {
+                    int chosen = which + 1;
+                    if (chosen <= highest) {
+                        launchLevel(chosen);
+                    } else {
+                        Toast.makeText(this, "Complete Level " + highest + " first to unlock Level " + chosen, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
                 .show();
     }
 
-    private void showScores() {
-        int highScore = getSavedHighScore();
-        int highestLevel = getSavedHighestLevel();
+    private void showScoresDialog() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        int highScore = prefs.getInt(KEY_HIGH_SCORE, 0);
+        int coins = prefs.getInt(KEY_COINS, 100);
+
+        String message =
+                "🥇 Gold Tier: 5,000+ pts\n"
+                        + "🥈 Silver Tier: 2,000+ pts\n"
+                        + "🥉 Bronze Tier: 500+ pts\n\n"
+                        + "Your High Score: " + highScore + "\n"
+                        + "Your Coins: " + coins;
 
         new AlertDialog.Builder(this)
-                .setTitle("YOUR GAME PROGRESS")
-                .setMessage("Highest level: " + highestLevel + "\nHigh score: " + highScore)
-                .setPositiveButton("PLAY", (dialog, which) -> startGame(highestLevel))
-                .setNegativeButton("CLOSE", null)
+                .setTitle("🏆 Scores & Ranks")
+                .setMessage(message)
+                .setPositiveButton("OK", null)
                 .show();
     }
 
-    private void showSettings() {
-        String[] options = {"Background Music", "Sound Effects"};
-        boolean[] checked = {
-                settingsPrefs.getBoolean(GameSound.KEY_MUSIC_ENABLED, true),
-                settingsPrefs.getBoolean(GameSound.KEY_SOUND_ENABLED, true)
+    private void showSettingsDialog() {
+        SharedPreferences settings = getSharedPreferences(SETTINGS_PREFS_NAME, MODE_PRIVATE);
+        boolean soundOn = settings.getBoolean(KEY_SOUND_ENABLED, true);
+        boolean musicOn = settings.getBoolean(KEY_MUSIC_ENABLED, true);
+        boolean vibOn = settings.getBoolean(KEY_VIBRATION_ENABLED, true);
+        String diff = settings.getString(KEY_DIFFICULTY, "Easy");
+
+        String[] items = {
+                "Sound: " + (soundOn ? "ON" : "OFF"),
+                "Music: " + (musicOn ? "ON" : "OFF"),
+                "Vibration: " + (vibOn ? "ON" : "OFF"),
+                "Difficulty: " + diff + " (Tap to cycle)",
+                "Reset Progress"
         };
 
         new AlertDialog.Builder(this)
-                .setTitle("SOUND SETTINGS")
-                .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
-                    String key = which == 0
-                            ? GameSound.KEY_MUSIC_ENABLED
-                            : GameSound.KEY_SOUND_ENABLED;
-                    settingsPrefs.edit().putBoolean(key, enabled).apply();
+                .setTitle("⚙ Settings")
+                .setItems(items, (dialog, which) -> {
+                    SharedPreferences.Editor ed = settings.edit();
+                    if (which == 0) {
+                        ed.putBoolean(KEY_SOUND_ENABLED, !soundOn).apply();
+                        showSettingsDialog();
+                    } else if (which == 1) {
+                        ed.putBoolean(KEY_MUSIC_ENABLED, !musicOn).apply();
+                        showSettingsDialog();
+                    } else if (which == 2) {
+                        ed.putBoolean(KEY_VIBRATION_ENABLED, !vibOn).apply();
+                        showSettingsDialog();
+                    } else if (which == 3) {
+                        String nextDiff = "Easy".equals(diff) ? "Medium" : ("Medium".equals(diff) ? "Hard" : "Easy");
+                        ed.putString(KEY_DIFFICULTY, nextDiff).apply();
+                        showSettingsDialog();
+                    } else if (which == 4) {
+                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                                .edit()
+                                .putInt(KEY_HIGH_SCORE, 0)
+                                .putInt(KEY_HIGHEST_LEVEL, 1)
+                                .putInt(KEY_COINS, 100)
+                                .apply();
+                        refreshProgressStats();
+                        Toast.makeText(this, "Progress reset", Toast.LENGTH_SHORT).show();
+                    }
                 })
-                .setPositiveButton("DONE", null)
-                .setNeutralButton("ABOUT", (dialog, which) -> showAbout())
+                .setNegativeButton("Done", null)
                 .show();
     }
 
-    private void showAbout() {
+    private void showAboutDialog() {
         new AlertDialog.Builder(this)
-                .setTitle("ABOUT CANDY POP")
-                .setMessage(
-                        "Welcome to Candy Pop!\n\n"
-                                + "Match fruits and sweets, "
-                                + "create bigger combos and "
-                                + "complete " + MAX_LEVEL + " exciting levels.\n\n"
-                                + "Enjoy the adventure!"
-                )
-                .setPositiveButton("LET'S PLAY!", null)
+                .setTitle("Candy Pop - The Sweet Match Adventure")
+                .setMessage("Version 1.0\n\nMade for sweet moments with kids and adults.")
+                .setPositiveButton("Share", (d, w) -> {
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType("text/plain");
+                    share.putExtra(Intent.EXTRA_TEXT, "Play Candy Pop - The Sweet Match Adventure (100 Levels)!");
+                    startActivity(Intent.createChooser(share, "Share Candy Pop"));
+                })
+                .setNeutralButton("Rate Us", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + getPackageName())));
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Thanks for playing Candy Pop!", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
                 .show();
     }
 }
