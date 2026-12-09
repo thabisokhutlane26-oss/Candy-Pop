@@ -82,6 +82,7 @@ public class GameView extends View {
 
     private final Random random = new Random();
     private final int[][] board = new int[ROWS][COLS];
+    private final float[][] fallOffsets = new float[ROWS][COLS];
 
     private final List<int[]> selected = new ArrayList<>();
     private final List<int[]> poppingCells = new ArrayList<>();
@@ -101,6 +102,7 @@ public class GameView extends View {
 
     private boolean drawing;
     private boolean animating;
+    private boolean falling;
     private boolean gameFinished;
 
     private int overlayState = OVERLAY_NONE;
@@ -144,7 +146,7 @@ public class GameView extends View {
                 secondsLeft--;
                 invalidate();
                 timerHandler.postDelayed(this, 1000);
-            } else if (animating) {
+            } else if (animating || falling) {
                 timerHandler.postDelayed(this, 100);
             } else {
                 showTimeUpDialog();
@@ -160,6 +162,7 @@ public class GameView extends View {
             lastFrameTime = now;
 
             updateParticlesAndPopups(dt);
+            boolean stillFalling = updateFallingCandies(dt);
 
             if (animating) {
                 long elapsed = now - popStartTime;
@@ -177,7 +180,11 @@ public class GameView extends View {
 
                 poppingCells.clear();
                 animating = false;
+                stillFalling = true;
+            }
 
+            if (!stillFalling && falling) {
+                falling = false;
                 if (!gameFinished && levelObjectiveComplete()) {
                     invalidate();
                     levelComplete();
@@ -193,7 +200,7 @@ public class GameView extends View {
 
             invalidate();
 
-            if (!particles.isEmpty() || !popups.isEmpty() || animating) {
+            if (!particles.isEmpty() || !popups.isEmpty() || animating || stillFalling) {
                 animationHandler.postDelayed(this, 16);
             } else {
                 lastFrameTime = 0;
@@ -236,6 +243,26 @@ public class GameView extends View {
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private boolean updateFallingCandies(float dt) {
+        boolean anyFalling = false;
+        float dropSpeed = Math.max(dp(420), cellSize * 12f) * dt;
+
+        for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < COLS; col++) {
+                if (fallOffsets[row][col] > 0f) {
+                    fallOffsets[row][col] = Math.max(0f, fallOffsets[row][col] - dropSpeed);
+                    if (fallOffsets[row][col] > 0.5f) {
+                        anyFalling = true;
+                    } else {
+                        fallOffsets[row][col] = 0f;
+                    }
+                }
+            }
+        }
+
+        return anyFalling;
     }
 
     private void updateParticlesAndPopups(float dt) {
@@ -361,12 +388,19 @@ public class GameView extends View {
         gameFinished = false;
         drawing = false;
         animating = false;
+        falling = false;
 
         selected.clear();
         poppingCells.clear();
         particles.clear();
         popups.clear();
         connectionCandyType = -1;
+
+        for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < COLS; col++) {
+                fallOffsets[row][col] = 0f;
+            }
+        }
 
         timerHandler.removeCallbacks(timerRunnable);
         animationHandler.removeCallbacks(animationRunnable);
@@ -382,6 +416,7 @@ public class GameView extends View {
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLS; col++) {
                 board[row][col] = random.nextInt(CANDY_TYPES);
+                fallOffsets[row][col] = 0f;
             }
         }
         ensurePlayableBoard(false);
@@ -468,7 +503,10 @@ public class GameView extends View {
         return false;
     }
 
-    private void clearSelection() {
+    private void clearSelection(boolean resetCombo) {
+        if (resetCombo) {
+            combo = 0;
+        }
         selected.clear();
         connectionCandyType = -1;
         drawing = false;
@@ -676,11 +714,6 @@ public class GameView extends View {
 
                 drawPanel(canvas, rect.left, rect.top, rect.right, rect.bottom, cellBg, dp(9));
 
-                int type = board[row][col];
-                if (type >= 0) {
-                    drawCandy(canvas, row, col, type);
-                }
-
                 if (isCellSelected(row, col)) {
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(dp(3));
@@ -690,11 +723,23 @@ public class GameView extends View {
                 }
             }
         }
+
+        canvas.save();
+        canvas.clipRect(boardLeft, boardTop, right, bottom);
+        for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < COLS; col++) {
+                int type = board[row][col];
+                if (type >= 0) {
+                    drawCandy(canvas, row, col, type, fallOffsets[row][col]);
+                }
+            }
+        }
+        canvas.restore();
     }
 
-    private void drawCandy(Canvas canvas, int row, int col, int type) {
+    private void drawCandy(Canvas canvas, int row, int col, int type, float yOffset) {
         float x = boardLeft + col * cellSize + cellSize / 2f;
-        float y = boardTop + row * cellSize + cellSize / 2f;
+        float y = boardTop + row * cellSize + cellSize / 2f - yOffset;
         float radius = cellSize * 0.34f;
 
         int[] colors = getCandyColors(type);
@@ -1138,7 +1183,7 @@ public class GameView extends View {
             return handleOverlayTouch(event, x, y);
         }
 
-        if (gameFinished || animating) {
+        if (gameFinished || animating || falling) {
             return true;
         }
 
@@ -1187,7 +1232,7 @@ public class GameView extends View {
                     if (selected.size() >= minimumConnection) {
                         removeSelected();
                     } else {
-                        clearSelection();
+                        clearSelection(true);
                     }
                 }
 
@@ -1195,7 +1240,7 @@ public class GameView extends View {
                 return true;
 
             case MotionEvent.ACTION_CANCEL:
-                clearSelection();
+                clearSelection(true);
                 return true;
         }
 
@@ -1237,7 +1282,7 @@ public class GameView extends View {
 
     private void removeSelected() {
         if (selected.size() < minimumConnection) {
-            clearSelection();
+            clearSelection(true);
             return;
         }
 
@@ -1332,30 +1377,43 @@ public class GameView extends View {
     }
 
     private void refillBoard() {
+        boolean anyMoved = false;
+
         for (int col = 0; col < COLS; col++) {
             int writeRow = ROWS - 1;
 
             for (int row = ROWS - 1; row >= 0; row--) {
                 if (board[row][col] >= 0) {
+                    int shiftedRows = writeRow - row;
                     board[writeRow][col] = board[row][col];
+                    fallOffsets[writeRow][col] = shiftedRows * cellSize;
+                    if (shiftedRows > 0) {
+                        anyMoved = true;
+                    }
                     if (writeRow != row) {
                         board[row][col] = -1;
+                        fallOffsets[row][col] = 0f;
                     }
                     writeRow--;
                 }
             }
 
+            int spawnIndex = 1;
             while (writeRow >= 0) {
                 board[writeRow][col] = random.nextInt(CANDY_TYPES);
+                fallOffsets[writeRow][col] = (writeRow + 1 + spawnIndex * 0.5f) * cellSize;
+                spawnIndex++;
+                anyMoved = true;
                 writeRow--;
             }
         }
 
+        falling = anyMoved;
         ensurePlayableBoard(true);
     }
 
     private void showTimeUpDialog() {
-        if (gameFinished || animating) {
+        if (gameFinished || animating || falling) {
             return;
         }
 
@@ -1364,6 +1422,7 @@ public class GameView extends View {
             return;
         }
 
+        combo = 0;
         gameFinished = true;
         overlayState = OVERLAY_TIME_UP;
         timerHandler.removeCallbacks(timerRunnable);
