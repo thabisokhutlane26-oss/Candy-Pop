@@ -23,11 +23,6 @@ import java.util.Random;
 
 public class GameView extends View {
 
-    public interface GameListener {
-        void onScoreChanged(int newScore);
-        void onLevelCompleted(int completedLevel, int finalScore);
-    }
-
     private static final int ROWS = 7;
     private static final int COLS = 7;
     private static final int CANDY_TYPES = 6;
@@ -95,7 +90,6 @@ public class GameView extends View {
     private final Handler animationHandler = new Handler();
 
     private final GameSound gameSound;
-    private GameListener gameListener;
 
     private float cellSize;
     private float boardLeft;
@@ -220,10 +214,6 @@ public class GameView extends View {
         setupLevel();
     }
 
-    public void setGameListener(GameListener listener) {
-        this.gameListener = listener;
-    }
-
     public void setLevel(int selectedLevel) {
         level = Math.max(1, Math.min(MAX_LEVEL, selectedLevel));
         setupLevel();
@@ -259,7 +249,7 @@ public class GameView extends View {
         }
     }
 
-    private void spawnPopEffects(List<int[]> cells, int candyType, int totalPoints) {
+    private void spawnPopEffects(List<int[]> cells, int candyType, int totalPoints, int currentCombo) {
         int[] colors = getCandyColors(candyType);
         float sumX = 0f;
         float sumY = 0f;
@@ -282,12 +272,16 @@ public class GameView extends View {
 
         float centerX = sumX / cells.size();
         float centerY = sumY / cells.size();
+        String label = currentCombo >= 2
+                ? "+" + totalPoints + " (x" + currentCombo + ")"
+                : "+" + totalPoints;
+
         popups.add(new FloatingPopup(
                 centerX,
                 centerY - dp(6),
-                "+" + totalPoints,
-                Color.rgb(255, 232, 110),
-                0.75f
+                label,
+                Color.rgb(255, 235, 115),
+                0.78f
         ));
     }
 
@@ -672,7 +666,6 @@ public class GameView extends View {
 
         int[] colors = getCandyColors(type);
 
-        // Subtle ground shadow for 3D depth
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.argb(85, 0, 0, 0));
         canvas.drawOval(
@@ -699,29 +692,25 @@ public class GameView extends View {
 
         switch (type) {
             case 0:
-                // Glossy red apple
                 canvas.drawCircle(x, y + radius * 0.05f, radius, paint);
                 paint.setShader(null);
                 canvas.drawCircle(x, y + radius * 0.05f, radius, outlinePaint);
-                paint.setColor(Color.rgb(115, 65, 35));
+                paint.setColor(Color.rgb(130, 75, 40));
                 paint.setStrokeWidth(dp(3));
                 canvas.drawLine(x, y - radius * 0.7f, x + dp(2), y - radius, paint);
                 drawLeaf(canvas, x + radius * 0.3f, y - radius * 0.75f);
                 break;
 
             case 1:
-                // Glossy orange
                 canvas.drawCircle(x, y, radius, paint);
                 paint.setShader(null);
                 canvas.drawCircle(x, y, radius, outlinePaint);
-                paint.setColor(Color.rgb(255, 215, 110));
+                paint.setColor(Color.rgb(255, 225, 130));
                 canvas.drawCircle(x - radius * 0.35f, y - radius * 0.35f, radius * 0.12f, paint);
-                paint.setColor(Color.rgb(80, 185, 90));
-                canvas.drawCircle(x, y - radius * 0.9f, radius * 0.16f, paint);
+                drawLeaf(canvas, x, y - radius * 0.88f);
                 break;
 
             case 2:
-                // Glossy grape cluster
                 float grape = radius * 0.42f;
                 float[][] gOffsets = {
                         {-grape, -grape * 0.4f},
@@ -740,7 +729,6 @@ public class GameView extends View {
                 break;
 
             case 3:
-                // Glossy blueberry
                 canvas.drawCircle(x, y, radius, paint);
                 paint.setShader(null);
                 canvas.drawCircle(x, y, radius, outlinePaint);
@@ -751,12 +739,11 @@ public class GameView extends View {
                 break;
 
             case 4:
-                // Glossy chocolate square
                 RectF chocolate = new RectF(x - radius, y - radius, x + radius, y + radius);
                 canvas.drawRoundRect(chocolate, dp(7), dp(7), paint);
                 paint.setShader(null);
                 canvas.drawRoundRect(chocolate, dp(7), dp(7), outlinePaint);
-                paint.setColor(Color.rgb(205, 135, 85));
+                paint.setColor(Color.rgb(220, 150, 100));
                 paint.setStrokeWidth(dp(2));
                 canvas.drawLine(x, y - radius * 0.75f, x, y + radius * 0.75f, paint);
                 canvas.drawLine(x - radius * 0.75f, y, x + radius * 0.75f, y, paint);
@@ -764,7 +751,6 @@ public class GameView extends View {
 
             case 5:
             default:
-                // Glossy pink strawberry
                 Path berry = new Path();
                 berry.moveTo(x, y + radius);
                 berry.cubicTo(
@@ -792,7 +778,6 @@ public class GameView extends View {
 
         paint.setShader(null);
 
-        // Specular top-left highlight
         paint.setColor(Color.argb(145, 255, 255, 255));
         canvas.drawOval(
                 x - radius * 0.52f,
@@ -806,22 +791,22 @@ public class GameView extends View {
     private int[] getCandyColors(int type) {
         switch (type) {
             case 0:
-                return new int[]{Color.rgb(210, 35, 50), Color.rgb(255, 120, 130)};
+                return new int[]{Color.rgb(235, 50, 68), Color.rgb(255, 145, 155)};
             case 1:
-                return new int[]{Color.rgb(235, 120, 25), Color.rgb(255, 195, 85)};
+                return new int[]{Color.rgb(250, 140, 35), Color.rgb(255, 210, 110)};
             case 2:
-                return new int[]{Color.rgb(115, 50, 185), Color.rgb(195, 125, 245)};
+                return new int[]{Color.rgb(125, 58, 198), Color.rgb(200, 135, 250)};
             case 3:
-                return new int[]{Color.rgb(45, 115, 220), Color.rgb(145, 215, 255)};
+                return new int[]{Color.rgb(52, 125, 235), Color.rgb(155, 220, 255)};
             case 4:
-                return new int[]{Color.rgb(95, 48, 25), Color.rgb(180, 110, 68)};
+                return new int[]{Color.rgb(125, 68, 38), Color.rgb(205, 132, 88)};
             default:
-                return new int[]{Color.rgb(235, 60, 150), Color.rgb(255, 165, 215)};
+                return new int[]{Color.rgb(245, 68, 158), Color.rgb(255, 175, 222)};
         }
     }
 
     private void drawLeaf(Canvas canvas, float x, float y) {
-        paint.setColor(Color.rgb(75, 200, 100));
+        paint.setColor(Color.rgb(80, 210, 105));
         RectF leaf = new RectF(x - dp(5), y - dp(3), x + dp(5), y + dp(3));
         canvas.drawOval(leaf, paint);
     }
@@ -1051,10 +1036,6 @@ public class GameView extends View {
         score += points;
         saveHighScore();
 
-        if (gameListener != null) {
-            gameListener.onScoreChanged(score);
-        }
-
         candiesPoppedThisLevel += chainLength;
         connectionsThisLevel++;
 
@@ -1067,7 +1048,7 @@ public class GameView extends View {
             bestCombo = combo;
         }
 
-        spawnPopEffects(poppingCells, poppedType, points);
+        spawnPopEffects(poppingCells, poppedType, points, combo);
 
         selected.clear();
         connectionCandyType = -1;
@@ -1076,7 +1057,11 @@ public class GameView extends View {
         popStartTime = System.currentTimeMillis();
         lastFrameTime = popStartTime;
 
-        gameSound.playPop();
+        if (combo >= 2) {
+            gameSound.playCombo();
+        } else {
+            gameSound.playPop();
+        }
 
         animationHandler.removeCallbacks(animationRunnable);
         animationHandler.post(animationRunnable);
@@ -1182,9 +1167,7 @@ public class GameView extends View {
         int nextLevel = level < MAX_LEVEL ? level + 1 : MAX_LEVEL;
         saveHighestLevelIfGreater(nextLevel);
 
-        if (gameListener != null) {
-            gameListener.onLevelCompleted(level, score);
-        }
+        gameSound.playComplete();
 
         if (level >= MAX_LEVEL) {
             new AlertDialog.Builder(getContext())
@@ -1238,6 +1221,7 @@ public class GameView extends View {
     protected void onDetachedFromWindow() {
         timerHandler.removeCallbacks(timerRunnable);
         animationHandler.removeCallbacks(animationRunnable);
+        gameSound.release();
         super.onDetachedFromWindow();
     }
 }
