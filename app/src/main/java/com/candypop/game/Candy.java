@@ -34,18 +34,18 @@ public class Candy {
     public int[] getPalette() {
         switch (type) {
             case TYPE_APPLE:
-                return new int[]{Color.rgb(210, 35, 50), Color.rgb(255, 120, 130)};
+                return new int[]{Color.rgb(235, 45, 65), Color.rgb(255, 135, 145)};
             case TYPE_ORANGE:
-                return new int[]{Color.rgb(235, 120, 25), Color.rgb(255, 195, 85)};
+                return new int[]{Color.rgb(250, 135, 25), Color.rgb(255, 210, 95)};
             case TYPE_GRAPES:
-                return new int[]{Color.rgb(115, 50, 185), Color.rgb(195, 125, 245)};
+                return new int[]{Color.rgb(125, 55, 195), Color.rgb(205, 135, 250)};
             case TYPE_BLUEBERRY:
-                return new int[]{Color.rgb(45, 115, 220), Color.rgb(145, 215, 255)};
+                return new int[]{Color.rgb(50, 125, 235), Color.rgb(155, 220, 255)};
             case TYPE_CHOCOLATE:
-                return new int[]{Color.rgb(95, 48, 25), Color.rgb(180, 110, 68)};
+                return new int[]{Color.rgb(125, 65, 35), Color.rgb(205, 130, 82)};
             case TYPE_STRAWBERRY:
             default:
-                return new int[]{Color.rgb(235, 60, 150), Color.rgb(255, 165, 215)};
+                return new int[]{Color.rgb(245, 65, 155), Color.rgb(255, 175, 220)};
         }
     }
 
