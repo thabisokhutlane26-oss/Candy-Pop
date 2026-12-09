@@ -9,95 +9,123 @@ import android.view.WindowManager;
 
 public class GameActivity extends Activity {
 
-private MediaPlayer musicPlayer;  
-private SharedPreferences settings;  
+    public static final String PREFS_NAME = "CandyPopSettings";
+    public static final String KEY_MUSIC_ENABLED = "music_enabled";
+    public static final String KEY_HIGH_SCORE = "high_score";
+    public static final String KEY_HIGHEST_LEVEL = "highest_level";
 
-@Override  
-protected void onCreate(Bundle savedInstanceState) {  
-    super.onCreate(savedInstanceState);  
+    private MediaPlayer musicPlayer;
+    private SharedPreferences settings;
+    private GameView gameView;
+    private int currentLevel = 1;
+    private int currentScore = 0;
 
-    requestWindowFeature(Window.FEATURE_NO_TITLE);  
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
 
-    getWindow().setFlags(  
-            WindowManager.LayoutParams.FLAG_FULLSCREEN,  
-            WindowManager.LayoutParams.FLAG_FULLSCREEN  
-    );  
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().setFlags(
+                WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN
+        );
 
-    settings = getSharedPreferences(  
-            "CandyPopSettings",  
-            MODE_PRIVATE  
-    );  
-   
-    int selectedLevel = getIntent().getIntExtra("level", 1);
+        settings = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        currentLevel = Math.max(1, getIntent().getIntExtra("level", 1));
 
-GameView gameView = new GameView(this);
-gameView.setLevel(selectedLevel);
+        saveHighestLevelIfGreater(currentLevel);
 
-setContentView(gameView);
-updateMusic();  
+        gameView = new GameView(this);
+        gameView.setLevel(currentLevel);
+        gameView.setGameListener(new GameView.GameListener() {
+            @Override
+            public void onScoreChanged(int newScore) {
+                currentScore = newScore;
+                saveHighScoreIfGreater(currentScore);
+            }
 
-} 
- 
-private void updateMusic() {  
-    boolean musicEnabled = settings.getBoolean(  
-            "music_enabled",  
-            true  
-    );  
+            @Override
+            public void onLevelCompleted(int completedLevel, int finalScore) {
+                currentScore = finalScore;
+                saveHighScoreIfGreater(finalScore);
+                saveHighestLevelIfGreater(completedLevel + 1);
+            }
+        });
 
-    if (!musicEnabled) {  
-        if (musicPlayer != null && musicPlayer.isPlaying()) {  
-            musicPlayer.pause();  
-        }  
-        return;  
-    }  
+        setContentView(gameView);
+        updateMusic();
+    }
 
-    if (musicPlayer == null) {  
-        musicPlayer = MediaPlayer.create(  
-                this,  
-                R.raw.candy_music  
-        );  
+    private void saveHighScoreIfGreater(int score) {
+        if (settings == null || score <= 0) {
+            return;
+        }
+        int savedHighScore = settings.getInt(KEY_HIGH_SCORE, 0);
+        if (score > savedHighScore) {
+            settings.edit().putInt(KEY_HIGH_SCORE, score).apply();
+        }
+    }
 
-        if (musicPlayer != null) {  
-            musicPlayer.setLooping(true);  
-            musicPlayer.setVolume(0.45f, 0.45f);  
-        }  
-    }  
+    private void saveHighestLevelIfGreater(int level) {
+        if (settings == null || level <= 0) {
+            return;
+        }
+        int savedHighestLevel = settings.getInt(KEY_HIGHEST_LEVEL, 1);
+        if (level > savedHighestLevel) {
+            settings.edit().putInt(KEY_HIGHEST_LEVEL, level).apply();
+        }
+    }
 
-    if (musicPlayer != null && !musicPlayer.isPlaying()) {  
-        musicPlayer.start();  
-    }  
-}  
+    private void updateMusic() {
+        boolean musicEnabled = settings.getBoolean(KEY_MUSIC_ENABLED, true);
 
-@Override  
-protected void onResume() {  
-    super.onResume();  
+        if (!musicEnabled) {
+            if (musicPlayer != null && musicPlayer.isPlaying()) {
+                musicPlayer.pause();
+            }
+            return;
+        }
 
-    if (settings != null) {  
-        updateMusic();  
-    }  
-}  
+        if (musicPlayer == null) {
+            musicPlayer = MediaPlayer.create(this, R.raw.candy_music);
+            if (musicPlayer != null) {
+                musicPlayer.setLooping(true);
+                musicPlayer.setVolume(0.45f, 0.45f);
+            }
+        }
 
-@Override  
-protected void onPause() {  
-    if (musicPlayer != null && musicPlayer.isPlaying()) {  
-        musicPlayer.pause();  
-    }  
+        if (musicPlayer != null && !musicPlayer.isPlaying()) {
+            musicPlayer.start();
+        }
+    }
 
-    super.onPause();  
-}  
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (settings != null) {
+            updateMusic();
+        }
+    }
 
-@Override  
-protected void onDestroy() {  
-    if (musicPlayer != null) {  
-        if (musicPlayer.isPlaying()) {  
-            musicPlayer.stop();  
-        }  
+    @Override
+    protected void onPause() {
+        saveHighScoreIfGreater(currentScore);
+        if (musicPlayer != null && musicPlayer.isPlaying()) {
+            musicPlayer.pause();
+        }
+        super.onPause();
+    }
 
-        musicPlayer.release();  
-        musicPlayer = null;  
-    }  
-
-    super.onDestroy();  
-}
-
+    @Override
+    protected void onDestroy() {
+        saveHighScoreIfGreater(currentScore);
+        if (musicPlayer != null) {
+            if (musicPlayer.isPlaying()) {
+                musicPlayer.stop();
+            }
+            musicPlayer.release();
+            musicPlayer = null;
+        }
+        super.onDestroy();
+    }
 }
