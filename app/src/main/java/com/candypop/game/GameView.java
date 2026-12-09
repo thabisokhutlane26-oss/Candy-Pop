@@ -219,6 +219,10 @@ public class GameView extends View {
         setupLevel();
     }
 
+    public void releaseAudio() {
+        gameSound.release();
+    }
+
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
