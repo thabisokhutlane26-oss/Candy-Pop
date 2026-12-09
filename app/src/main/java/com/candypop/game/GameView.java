@@ -29,7 +29,6 @@ public class GameView extends View {
     private static final int MAX_CANDY_TYPES = 8;
     private static final int MAX_LEVEL = 100;
 
-    // 8 distinct glossy 3D candy/fruit types
     private static final int TYPE_STRAWBERRY = 0;
     private static final int TYPE_GRAPES = 1;
     private static final int TYPE_BLUEBERRIES = 2;
@@ -159,8 +158,6 @@ public class GameView extends View {
                 invalidate();
                 timerHandler.postDelayed(this, 1000);
             } else {
-                // Timer stops when time runs out.
-                // If 7 connections are already reached before NEXT LEVEL is pressed, player still wins.
                 if (objectiveCompleted || connectionsMade >= targetConnections) {
                     objectiveCompleted = true;
                     openWinScreen();
@@ -206,8 +203,6 @@ public class GameView extends View {
 
             if (!stillFalling && falling) {
                 falling = false;
-                // Note: Timer keeps counting down even after reaching the connection goal
-                // until the player taps NEXT LEVEL or time runs out.
                 if (connectionsMade >= targetConnections && !objectiveCompleted) {
                     objectiveCompleted = true;
                     gameSound.playComplete();
@@ -281,7 +276,7 @@ public class GameView extends View {
         } else if ("Medium".equalsIgnoreCase(diff)) {
             return 0;
         }
-        return 10; // Kid-friendly default
+        return 10;
     }
 
     private boolean isVibrationEnabled() {
@@ -315,15 +310,6 @@ public class GameView extends View {
         overlayState = OVERLAY_NONE;
         hintHighlightUntil = 0;
 
-        // Exact progression rules:
-        // Level 1: 3 connections, 60s, 3 candy types
-        // Level 2: 4 connections, 60s, 3 candy types
-        // Level 3: 5 connections, 60s, 4 candy types
-        // Level 4: 6 connections, 60s, 4 candy types
-        // Level 5-9: 7 connections, 90s
-        // Level 10-19: 7 connections, 75s
-        // Level 20-100: 7 connections, 60s
-        // Every 10 levels add 1 new candy type (capped at 8)
         if (level == 1) {
             targetConnections = 3;
             timeLimit = 60;
@@ -349,7 +335,6 @@ public class GameView extends View {
             } else {
                 timeLimit = 60;
             }
-            // Base 4 types at level 5+, +1 every 10 levels up to 8
             activeCandyTypeCount = Math.min(MAX_CANDY_TYPES, 4 + (level / 10));
         }
 
@@ -432,7 +417,6 @@ public class GameView extends View {
                     continue;
                 }
 
-                // Check horizontal run of 3+
                 if (col + 2 < COLS && board[row][col + 1] == type && board[row][col + 2] == type) {
                     outChain.clear();
                     outChain.add(new int[]{row, col});
@@ -441,7 +425,6 @@ public class GameView extends View {
                     return true;
                 }
 
-                // Check vertical run of 3+
                 if (row + 2 < ROWS && board[row + 1][col] == type && board[row + 2][col] == type) {
                     outChain.clear();
                     outChain.add(new int[]{row, col});
@@ -557,7 +540,6 @@ public class GameView extends View {
         int width = getWidth();
         int height = getHeight();
 
-        // Dark navy gameplay background with subtle purple & pink glow
         Shader navyBg = new LinearGradient(
                 0f, 0f, width * 0.4f, height,
                 new int[]{
@@ -572,10 +554,10 @@ public class GameView extends View {
         canvas.drawRect(0f, 0f, width, height, bgPaint);
         bgPaint.setShader(null);
 
-        bgPaint.setColor(Color.argb(32, 255, 110, 199));
+        bgPaint.setColor(Color.argb(34, 255, 110, 199));
         canvas.drawCircle(width * 0.15f, height * 0.12f, dp(125), bgPaint);
 
-        bgPaint.setColor(Color.argb(28, 155, 93, 229));
+        bgPaint.setColor(Color.argb(30, 155, 93, 229));
         canvas.drawCircle(width * 0.88f, height * 0.78f, dp(140), bgPaint);
     }
 
@@ -606,7 +588,6 @@ public class GameView extends View {
 
         float colWidth = (right - left) / 3f;
 
-        // Level
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTextSize(dp(11));
         textPaint.setFakeBoldText(true);
@@ -617,7 +598,6 @@ public class GameView extends View {
         textPaint.setColor(Color.WHITE);
         canvas.drawText(String.valueOf(level), left + colWidth * 0.5f, top + dp(44), textPaint);
 
-        // Score
         textPaint.setTextSize(dp(11));
         textPaint.setColor(Color.parseColor("#FFD93D"));
         canvas.drawText("SCORE", left + colWidth * 1.5f, top + dp(20), textPaint);
@@ -626,7 +606,6 @@ public class GameView extends View {
         textPaint.setColor(Color.WHITE);
         canvas.drawText(String.valueOf(score), left + colWidth * 1.5f, top + dp(44), textPaint);
 
-        // Timer
         textPaint.setTextSize(dp(11));
         textPaint.setColor(Color.parseColor("#FF6EC7"));
         canvas.drawText("TIMER", left + colWidth * 2.5f, top + dp(20), textPaint);
@@ -745,47 +724,47 @@ public class GameView extends View {
     private void drawGlossyCandy(Canvas canvas, int row, int col, int type, float yOffset) {
         float x = boardLeft + col * cellSize + cellSize / 2f;
         float y = boardTop + row * cellSize + cellSize / 2f - yOffset;
-        float r = cellSize * 0.35f;
+        float r = cellSize * 0.36f;
 
         int[] colors = getCandyColors(type);
 
-        // Ground shadow for 3D depth
+        // Soft drop shadow beneath 3D piece
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.argb(95, 4, 6, 16));
-        canvas.drawOval(x - r * 0.72f, y + r * 0.76f, x + r * 0.72f, y + r * 1.08f, paint);
+        paint.setColor(Color.argb(115, 2, 4, 12));
+        canvas.drawOval(x - r * 0.78f, y + r * 0.78f, x + r * 0.78f, y + r * 1.12f, paint);
 
         RadialGradient sphereGrad = new RadialGradient(
-                x - r * 0.32f,
-                y - r * 0.35f,
-                r * 1.35f,
-                colors[1],
-                colors[0],
+                x - r * 0.35f,
+                y - r * 0.38f,
+                r * 1.45f,
+                new int[]{colors[2], colors[1], colors[0]},
+                new float[]{0f, 0.55f, 1f},
                 Shader.TileMode.CLAMP
         );
         paint.setShader(sphereGrad);
 
-        outlinePaint.setStrokeWidth(dp(2f));
-        outlinePaint.setColor(Color.argb(150, 20, 12, 32));
+        outlinePaint.setStrokeWidth(dp(2.2f));
+        outlinePaint.setColor(Color.argb(165, 16, 8, 28));
 
         switch (type) {
             case TYPE_STRAWBERRY: {
                 Path berry = new Path();
-                berry.moveTo(x, y + r * 1.02f);
-                berry.cubicTo(x - r * 1.15f, y + r * 0.25f, x - r * 0.9f, y - r * 0.85f, x, y - r * 0.55f);
-                berry.cubicTo(x + r * 0.9f, y - r * 0.85f, x + r * 1.15f, y + r * 0.25f, x, y + r * 1.02f);
+                berry.moveTo(x, y + r * 1.04f);
+                berry.cubicTo(x - r * 1.18f, y + r * 0.25f, x - r * 0.92f, y - r * 0.86f, x, y - r * 0.54f);
+                berry.cubicTo(x + r * 0.92f, y - r * 0.86f, x + r * 1.18f, y + r * 0.25f, x, y + r * 1.04f);
                 canvas.drawPath(berry, paint);
                 paint.setShader(null);
                 canvas.drawPath(berry, outlinePaint);
                 drawLeaf(canvas, x, y - r * 0.72f);
-                paint.setColor(Color.parseColor("#FFD93D"));
+                paint.setColor(Color.parseColor("#FFF07C"));
                 for (int i = -1; i <= 1; i++) {
-                    canvas.drawCircle(x + i * r * 0.32f, y + r * 0.1f, dp(1.4f), paint);
-                    canvas.drawCircle(x + i * r * 0.2f, y + r * 0.52f, dp(1.4f), paint);
+                    canvas.drawCircle(x + i * r * 0.32f, y + r * 0.10f, dp(1.5f), paint);
+                    canvas.drawCircle(x + i * r * 0.20f, y + r * 0.52f, dp(1.5f), paint);
                 }
                 break;
             }
             case TYPE_GRAPES: {
-                float gr = r * 0.42f;
+                float gr = r * 0.43f;
                 float[][] pts = {
                         {-gr, -gr * 0.45f}, {gr, -gr * 0.45f},
                         {0f, gr * 0.38f},
@@ -798,47 +777,46 @@ public class GameView extends View {
                 for (float[] p : pts) {
                     canvas.drawCircle(x + p[0], y + p[1], gr, outlinePaint);
                 }
-                drawLeaf(canvas, x, y - r * 0.85f);
+                drawLeaf(canvas, x, y - r * 0.86f);
                 break;
             }
             case TYPE_BLUEBERRIES: {
-                canvas.drawCircle(x, y, r * 0.95f, paint);
+                canvas.drawCircle(x, y, r * 0.96f, paint);
                 paint.setShader(null);
-                canvas.drawCircle(x, y, r * 0.95f, outlinePaint);
-                // Crown star on top of blueberry
-                paint.setColor(Color.parseColor("#1D356B"));
+                canvas.drawCircle(x, y, r * 0.96f, outlinePaint);
+                paint.setColor(Color.parseColor("#162B5C"));
                 Path crown = new Path();
-                crown.moveTo(x - r * 0.35f, y - r * 0.65f);
-                crown.lineTo(x - r * 0.15f, y - r * 0.35f);
+                crown.moveTo(x - r * 0.36f, y - r * 0.65f);
+                crown.lineTo(x - r * 0.15f, y - r * 0.34f);
                 crown.lineTo(x, y - r * 0.58f);
-                crown.lineTo(x + r * 0.15f, y - r * 0.35f);
-                crown.lineTo(x + r * 0.35f, y - r * 0.65f);
+                crown.lineTo(x + r * 0.15f, y - r * 0.34f);
+                crown.lineTo(x + r * 0.36f, y - r * 0.65f);
                 crown.close();
                 canvas.drawPath(crown, paint);
                 break;
             }
             case TYPE_APPLE: {
-                canvas.drawCircle(x, y + r * 0.06f, r * 0.95f, paint);
+                canvas.drawCircle(x, y + r * 0.06f, r * 0.96f, paint);
                 paint.setShader(null);
-                canvas.drawCircle(x, y + r * 0.06f, r * 0.95f, outlinePaint);
-                paint.setColor(Color.parseColor("#7A4928"));
-                paint.setStrokeWidth(dp(3));
-                canvas.drawLine(x, y - r * 0.68f, x + dp(2), y - r * 1.02f, paint);
+                canvas.drawCircle(x, y + r * 0.06f, r * 0.96f, outlinePaint);
+                paint.setColor(Color.parseColor("#6E3F1E"));
+                paint.setStrokeWidth(dp(3.2f));
+                canvas.drawLine(x, y - r * 0.68f, x + dp(2), y - r * 1.04f, paint);
                 drawLeaf(canvas, x + r * 0.34f, y - r * 0.78f);
                 break;
             }
             case TYPE_LEMON: {
-                canvas.drawOval(x - r * 1.05f, y - r * 0.82f, x + r * 1.05f, y + r * 0.82f, paint);
+                canvas.drawOval(x - r * 1.06f, y - r * 0.82f, x + r * 1.06f, y + r * 0.82f, paint);
                 paint.setShader(null);
-                canvas.drawOval(x - r * 1.05f, y - r * 0.82f, x + r * 1.05f, y + r * 0.82f, outlinePaint);
+                canvas.drawOval(x - r * 1.06f, y - r * 0.82f, x + r * 1.06f, y + r * 0.82f, outlinePaint);
                 break;
             }
             case TYPE_ORANGE: {
                 canvas.drawCircle(x, y, r * 0.96f, paint);
                 paint.setShader(null);
                 canvas.drawCircle(x, y, r * 0.96f, outlinePaint);
-                paint.setColor(Color.argb(120, 255, 240, 190));
-                paint.setStrokeWidth(dp(1.5f));
+                paint.setColor(Color.argb(125, 255, 245, 200));
+                paint.setStrokeWidth(dp(1.6f));
                 for (int a = 0; a < 6; a++) {
                     double rad = a * Math.PI / 3.0;
                     canvas.drawLine(x, y, x + (float) Math.cos(rad) * r * 0.75f, y + (float) Math.sin(rad) * r * 0.75f, paint);
@@ -850,7 +828,7 @@ public class GameView extends View {
                 canvas.drawRoundRect(box, dp(8), dp(8), paint);
                 paint.setShader(null);
                 canvas.drawRoundRect(box, dp(8), dp(8), outlinePaint);
-                paint.setColor(Color.argb(110, 255, 210, 175));
+                paint.setColor(Color.argb(120, 255, 215, 180));
                 paint.setStrokeWidth(dp(2));
                 canvas.drawLine(x, y - r * 0.68f, x, y + r * 0.68f, paint);
                 canvas.drawLine(x - r * 0.68f, y, x + r * 0.68f, y, paint);
@@ -858,16 +836,14 @@ public class GameView extends View {
             }
             case TYPE_LOLLIPOP:
             default: {
-                // Stick
                 paint.setShader(null);
                 paint.setColor(Color.parseColor("#F5F7FA"));
-                canvas.drawRoundRect(x - dp(2.5f), y + r * 0.35f, x + dp(2.5f), y + r * 1.12f, dp(2), dp(2), paint);
+                canvas.drawRoundRect(x - dp(2.6f), y + r * 0.35f, x + dp(2.6f), y + r * 1.12f, dp(2), dp(2), paint);
 
-                // Swirl candy head
                 paint.setShader(sphereGrad);
-                canvas.drawCircle(x, y - r * 0.12f, r * 0.85f, paint);
+                canvas.drawCircle(x, y - r * 0.12f, r * 0.86f, paint);
                 paint.setShader(null);
-                canvas.drawCircle(x, y - r * 0.12f, r * 0.85f, outlinePaint);
+                canvas.drawCircle(x, y - r * 0.12f, r * 0.86f, outlinePaint);
 
                 outlinePaint.setStrokeWidth(dp(2.5f));
                 outlinePaint.setColor(Color.parseColor("#FFD93D"));
@@ -878,36 +854,37 @@ public class GameView extends View {
 
         paint.setShader(null);
 
-        // Glossy specular highlight
-        paint.setColor(Color.argb(165, 255, 255, 255));
+        // Crisp glossy highlight + secondary sparkle dot
+        paint.setColor(Color.argb(195, 255, 255, 255));
         canvas.drawOval(
-                x - r * 0.56f,
-                y - r * 0.62f,
-                x - r * 0.12f,
+                x - r * 0.60f,
+                y - r * 0.65f,
+                x - r * 0.14f,
                 y - r * 0.25f,
                 paint
         );
+        canvas.drawCircle(x - r * 0.12f, y - r * 0.58f, dp(1.8f), paint);
     }
 
     private int[] getCandyColors(int type) {
         switch (type) {
             case TYPE_STRAWBERRY:
-                return new int[]{Color.parseColor("#E5244E"), Color.parseColor("#FF8FA3")};
+                return new int[]{Color.parseColor("#C9123B"), Color.parseColor("#FF5C7C"), Color.parseColor("#FFC2CF")};
             case TYPE_GRAPES:
-                return new int[]{Color.parseColor("#6A2C91"), Color.parseColor("#C77DFF")};
+                return new int[]{Color.parseColor("#4B1770"), Color.parseColor("#9B5DE5"), Color.parseColor("#E5C2FF")};
             case TYPE_BLUEBERRIES:
-                return new int[]{Color.parseColor("#2554C7"), Color.parseColor("#90E0EF")};
+                return new int[]{Color.parseColor("#183A9E"), Color.parseColor("#4895EF"), Color.parseColor("#C7F0FF")};
             case TYPE_APPLE:
-                return new int[]{Color.parseColor("#55A630"), Color.parseColor("#C7F9CC")};
+                return new int[]{Color.parseColor("#2E7D1B"), Color.parseColor("#70E000"), Color.parseColor("#E3FFCC")};
             case TYPE_LEMON:
-                return new int[]{Color.parseColor("#F4B400"), Color.parseColor("#FFF3B0")};
+                return new int[]{Color.parseColor("#D98A00"), Color.parseColor("#FFD93D"), Color.parseColor("#FFFBE0")};
             case TYPE_ORANGE:
-                return new int[]{Color.parseColor("#F77F00"), Color.parseColor("#FFCA3A")};
+                return new int[]{Color.parseColor("#C85500"), Color.parseColor("#FF9E00"), Color.parseColor("#FFE8B0")};
             case TYPE_CHOCOLATE:
-                return new int[]{Color.parseColor("#5C2C16"), Color.parseColor("#B06D44")};
+                return new int[]{Color.parseColor("#3D1A0A"), Color.parseColor("#8C4A27"), Color.parseColor("#E5B393")};
             case TYPE_LOLLIPOP:
             default:
-                return new int[]{Color.parseColor("#FF6EC7"), Color.parseColor("#FFC2E7")};
+                return new int[]{Color.parseColor("#C92A8A"), Color.parseColor("#FF6EC7"), Color.parseColor("#FFE0F4")};
         }
     }
 
@@ -936,9 +913,9 @@ public class GameView extends View {
 
         int[] activeColors = connectionCandyType >= 0
                 ? getCandyColors(connectionCandyType)
-                : new int[]{Color.parseColor("#FFD93D"), Color.parseColor("#FF6EC7")};
+                : new int[]{Color.parseColor("#FF6EC7"), Color.parseColor("#FFD93D")};
 
-        linePaint.setColor(Color.argb(145, Color.red(activeColors[1]), Color.green(activeColors[1]), Color.blue(activeColors[1])));
+        linePaint.setColor(Color.argb(150, Color.red(activeColors[1]), Color.green(activeColors[1]), Color.blue(activeColors[1])));
         linePaint.setStrokeWidth(dp(12));
         canvas.drawPath(connectionPath, linePaint);
 
@@ -1180,7 +1157,6 @@ public class GameView extends View {
             coins -= cost;
             saveCoins();
         } else {
-            // Kid-friendly grace boost if low on coins so no child gets stuck
             popups.add(new FloatingPopup(getWidth() / 2f, getHeight() / 2f - dp(24), "BONUS TIME!", Color.parseColor("#A8E6CF"), 0.9f));
         }
         extraMovesUsedThisRound = true;
@@ -1256,7 +1232,6 @@ public class GameView extends View {
                     if (last != null) {
                         addSelectedCell(last[0], last[1]);
                     }
-                    // Minimum connection is 3 candies to pop
                     if (selected.size() >= 3) {
                         removeSelected();
                     } else {
